@@ -1,10 +1,10 @@
 # Expensify (New Expensify, standalone NewDot, iOS)
-# Benchmark: Codemagic Apple silicon build speeds, November 2026 (method v1).
+# Benchmark: Codemagic Apple silicon build speeds, Mac mini M5 Pro, December 2026 (method v1).
 #
 # Save as codemagic.yaml at the root of the app checkout (see ../apps/expensify.md).
-# One workflow per machine type: expensify-m2, expensify-m4, expensify-m4-pro, expensify-m4-max.
-# expensify-m4-pro has NO instance_type on purpose: it runs on the team's default machine, which must be
-# Mac mini M4 Pro. The chip is printed in the "Environment info" step of every build: check it.
+# One workflow: expensify-m5-pro.
+# expensify-m5-pro has no instance_type: Mac mini M5 Pro is not selectable in codemagic.yaml. To reproduce, set your team's
+# default Mac machine to Mac mini M5 Pro before running it. The chip is printed in the "Environment info" step of every build: check it.
 #
 # Headline number = BUILD_SECONDS (`xcodebuild build`, DebugDevelopment, device destination, signing off). Everything else is logged separately and kept
 # out of the headline. Machine probes (PRE_* / POST_*) run before and after the timed step.
@@ -12,7 +12,7 @@
 
 definitions:
   env: &env
-    xcode: 26.6   # only Xcode on the current image; Expensify's own CI uses 27.1, so a first build may expose version issues
+    xcode: 27.2   # the Xcode available on the Mac mini M5 Pro machines
     vars:
       NODE_VERSION: "26.12.1"   # from .nvmrc / package.json engines (engine-strict=true)
       NPM_VERSION: "11.20.0"
@@ -220,27 +220,9 @@ definitions:
 
 
 workflows:
-  expensify-m2:
-    name: Expensify Mac mini M2
-    instance_type: mac_mini_m2
-    max_build_duration: 120
-    environment: *env
-    scripts:
-      - *info_step
-      - *tooling_step
-      - *npm_step
-      - *pods_step
-      - *calibration_step
-      - *sampler_start
-      - *build_step
-      - *calibration_step
-      - *sampler_stop
-    artifacts:
-      - bench_out/*
-
-  expensify-m4:
-    name: Expensify Mac mini M4
-    instance_type: mac_mini_m4
+  # No instance_type: runs on the team's default Mac machine, which must be set to Mac mini M5 Pro.
+  expensify-m5-pro:
+    name: Expensify Mac mini M5 Pro
     max_build_duration: 90
     environment: *env
     scripts:
@@ -255,56 +237,3 @@ workflows:
       - *sampler_stop
     artifacts:
       - bench_out/*
-
-  # No instance_type on purpose: runs on the team's default machine (Mac mini M4 Pro).
-  expensify-m4-pro:
-    name: Expensify Mac mini M4 Pro
-    max_build_duration: 90
-    environment: *env
-    scripts:
-      - *info_step
-      - *tooling_step
-      - *npm_step
-      - *pods_step
-      - *calibration_step
-      - *sampler_start
-      - *build_step
-      - *calibration_step
-      - *sampler_stop
-    artifacts:
-      - bench_out/*
-
-  expensify-m4-max:
-    name: Expensify Mac Studio M4 Max
-    instance_type: mac_studio_m4_max
-    max_build_duration: 90
-    environment: *env
-    scripts:
-      - *info_step
-      - *tooling_step
-      - *npm_step
-      - *pods_step
-      - *calibration_step
-      - *sampler_start
-      - *build_step
-      - *calibration_step
-      - *sampler_stop
-    artifacts:
-      - bench_out/*
-
-  # Cheap tooling check (~3 min, default machine): confirms the Node/npm/bun install works and shows the
-  # image's tool versions BEFORE spending a full build. Run it once first.
-  expensify-env-check:
-    name: Expensify env check
-    max_build_duration: 20
-    environment: *env
-    scripts:
-      - *info_step
-      - *tooling_step
-      - name: Check repo files and versions
-        script: |
-          cd "$CM_BUILD_DIR"
-          cat .nvmrc; grep -A4 '"engines"' package.json
-          ls ios/NewExpensify.xcworkspace ios/Podfile
-          grep -n "STANDALONE_NEW_DOT\|BUILD_RN_FROM_SOURCE" scripts/postInstall.sh ios/Podfile scripts/artifacts-utils/ios/patched_ios_artifacts.rb | head
-          xcodebuild -list -project ios/NewExpensify.xcodeproj | head -40
